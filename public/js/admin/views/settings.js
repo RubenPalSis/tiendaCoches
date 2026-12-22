@@ -9,7 +9,7 @@ import { viewHead, toast, errorBox, confirmDialog } from '../ui.js';
 import { getSettingsDoc, saveSettingsDoc } from '../data.js';
 import { glsShippingRules, GLS_TARIFF_NAME } from '../../shared/gls-tariff.js';
 
-const TABS = { tienda: 'Tienda', envios: 'Envíos', venta: 'Venta', mantenimiento: 'Mantenimiento' };
+const TABS = { tienda: 'Tienda', envios: 'Envíos', venta: 'Venta', promociones: 'Promociones', mantenimiento: 'Mantenimiento' };
 
 const input = (name, label, value, { hint = '', type = 'text', placeholder = '', attrs = '' } = {}) => html`
   <div class="field"><label class="field__label" for="s-${name}">${label}</label>
@@ -287,6 +287,11 @@ export async function render(view, { firebase }) {
           termsVersion: f.termsVersion.value.trim().slice(0, 20) || '1',
         });
       });
+    }
+
+    if (tab === 'promociones') {
+      const { renderPromotions } = await import('./promotions.js');
+      await renderPromotions(out, { firebase });
     }
 
     if (tab === 'mantenimiento') {

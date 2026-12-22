@@ -4,6 +4,8 @@
 // Las agencias (GLS incluida) cobran por el MAYOR entre el peso real y el peso volumétrico
 // (largo × ancho × alto en cm / divisor). Cada unidad de un producto se considera un bulto.
 //
+import { GLS_ZONES, withIva } from './gls-tariff.js';
+
 // Estructura de reglas:
 // {
 //   carrier: 'GLS',
@@ -139,6 +141,18 @@ export function ratePrice(zone, weight) {
   if (rate) return rate.price;
   const last = rates.at(-1);
   if (!last || !(zone.extraKgPrice > 0)) return null;
+  // La tarifa GLS del documento está sin IVA. Si coincide íntegramente con la configuración,
+  // calculamos el importe neto sin redondear el kg adicional y aplicamos el IVA una sola vez.
+  // Las tarifas editadas manualmente conservan su cálculo anterior (ya incluyen IVA).
+  const contract = GLS_ZONES.find((z) => z.id === zone.id);
+  if (contract?.rates.length === rates.length && contract.extraKgPrice > 0
+      && zone.extraKgPrice === withIva(contract.extraKgPrice, contract.vat)
+      && rates.every((r, i) => r.maxWeight === contract.rates[i].maxWeight
+        && r.price === withIva(contract.rates[i].price, contract.vat))) {
+    const netLast = contract.rates.at(-1);
+    const netMilliCents = netLast.price * 1000 + (weight - last.maxWeight) * contract.extraKgPrice;
+    return Math.round(netMilliCents * (100 + contract.vat) / 100000);
+  }
   return last.price + Math.round(((weight - last.maxWeight) * zone.extraKgPrice) / 1000);
 }
 
@@ -177,7 +191,9 @@ export function calculateShipping(rules, { items, subtotal, country, postalCode 
   // El recargo por bulto voluminoso se cobra siempre: la agencia lo cobra aunque el envío sea gratis.
   const surcharge = bulky * (zone.bulkySurcharge ?? 0);
   const free = zone.freeOver > 0 && subtotal >= zone.freeOver;
-  return { ok: true, cost: (free ? 0 : price) + surcharge, free, zone, weight, realWeight: real, bulky, surcharge };
+  // El cliente puede comprar aunque falten medidas; el importe se fija con los datos disponibles.
+  const estimated = items.some((it) => !(it.weight > 0) || packageDims(it).length !== 3);
+  return { ok: true, cost: (free ? 0 : price) + surcharge, free, zone, weight, realWeight: real, bulky, surcharge, estimated };
 }
 
 /** Importe de envío más bajo de la zona principal, para mostrar "Envío desde X". */

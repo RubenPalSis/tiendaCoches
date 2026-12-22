@@ -14,6 +14,7 @@ import { PublicError } from '../lib/http.js';
 import { addDays, addMinutes, dayKey } from '../lib/dates.js';
 import { calculateShipping } from '../shared/shipping.js';
 import { LIMITS } from '../shared/constants.js';
+import { calculatePromotion } from '../shared/promotions.js';
 import { syncProductsInIndexSafe } from '../catalog/catalog-index.js';
 import { getStripe } from '../stripe/client.js';
 
@@ -49,7 +50,9 @@ export async function createPendingOrder(input, shippingRules) {
   const order = await db.runTransaction(async (tx) => {
     const productRefs = input.items.map((it) => db.collection('products').doc(it.id));
     const counterRef = db.doc('counters/orders');
-    const [counterSnap, ...snaps] = await tx.getAll(counterRef, ...productRefs);
+    const [counterSnap, ...reads] = await tx.getAll(counterRef, ...productRefs, ...(input.promotion ? [db.doc('settings/checkout')] : []));
+    const snaps = reads.slice(0, productRefs.length);
+    const checkoutSnap = input.promotion ? reads.at(-1) : null;
 
     const problems = [];
     const items = [];
@@ -74,6 +77,7 @@ export async function createPendingOrder(input, shippingRules) {
         name: p.name,
         slug: p.slug,
         reference: p.reference || '',
+        categoryId: p.categoryId || '',
         unitPrice: p.price,
         quantity: qty,
         weight: p.weight || 0,
@@ -89,14 +93,25 @@ export async function createPendingOrder(input, shippingRules) {
     }
 
     const subtotal = items.reduce((sum, it) => sum + it.unitPrice * it.quantity, 0);
+    let promotion = null;
+    if (input.promotion) {
+      const p = calculatePromotion(checkoutSnap.data()?.promotions, input.promotion.code, items);
+      if (!p.ok || p.discount !== input.promotion.expectedDiscount || subtotal !== input.promotion.expectedSubtotal) {
+        throw new PublicError(409, 'promotion_changed', p.ok ? 'El descuento ha cambiado. Vuelve a aplicar el código antes de pagar.' : p.message);
+      }
+      promotion = { code: p.code, percent: p.percent, discount: p.discount };
+      p.items.forEach((it, i) => { if (it.discountPerUnit) items[i].discountPerUnit = it.discountPerUnit; });
+    }
+    const netSubtotal = subtotal - (promotion?.discount ?? 0);
     const shipping = calculateShipping(shippingRules, {
       items,
-      subtotal,
+      subtotal: netSubtotal,
       country: input.address.country,
       postalCode: input.address.postalCode,
     });
     if (!shipping.ok) throw new PublicError(422, shipping.reason, shipping.message);
 
+    if (promotion && netSubtotal + shipping.cost < 50) throw new PublicError(422, 'promotion_minimum', 'El total del pedido con descuento debe ser de al menos 0,50 € para pagar con tarjeta.');
     const seq = (counterSnap.data()?.seq ?? 0) + 1;
     const data = {
       number: formatOrderNumber(seq, now),
@@ -110,7 +125,8 @@ export async function createPendingOrder(input, shippingRules) {
       items,
       subtotal,
       shippingCost: shipping.cost,
-      total: subtotal + shipping.cost,
+      total: netSubtotal + shipping.cost,
+      ...(promotion ? { promotion } : {}),
       currency: 'eur',
       shipping: {
         carrier: shippingRules.carrier || 'GLS',
@@ -120,6 +136,7 @@ export async function createPendingOrder(input, shippingRules) {
         deliveryTime: shipping.zone.deliveryTime || '',
         weight: shipping.weight, // peso facturable (el mayor entre real y volumétrico)
         realWeight: shipping.realWeight,
+        estimated: shipping.estimated,
         bulky: shipping.bulky,
         bulkySurcharge: shipping.surcharge,
         trackingNumber: '',

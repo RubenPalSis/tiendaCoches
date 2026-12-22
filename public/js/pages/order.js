@@ -67,6 +67,7 @@ function orderMarkup(order, opts) {
       <span class="summary-item__price">${formatPrice(it.unitPrice * it.quantity)}</span></li>`))}</ul>
     <dl class="summary__rows" style="margin-top:16px">
       <div><dt>Subtotal</dt><dd>${formatPrice(order.subtotal)}</dd></div>
+      ${order.promotion ? raw(html`<div><dt>Descuento (${order.promotion.code})</dt><dd>−${formatPrice(order.promotion.discount)}</dd></div>`) : ''}
       <div><dt>Envío ${order.shipping.carrier} · ${order.shipping.zoneName}</dt><dd>${order.shippingCost ? formatPrice(order.shippingCost) : 'Gratis'}</dd></div>
       <div class="summary__total"><dt>Total (IVA incluido)</dt><dd>${formatPrice(order.total)}</dd></div>
     </dl>

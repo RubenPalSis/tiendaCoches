@@ -68,3 +68,7 @@ No usan cookies ni guardan datos de los visitantes.
   estar disponible en unos 30 minutos.
 - **Olvidé la contraseña:** en la pantalla de acceso, «He olvidado mi contraseña».
 - **El cobro llega a tu cuenta** desde Stripe (panel de Stripe → Saldos), según el calendario de pagos de Stripe.
+
+## Códigos promocionales
+
+En **Ajustes → Promociones** escribe el código que compartirás con el cliente (por ejemplo, `ALERONES15`), el porcentaje y el alcance: todos los productos, sólo las categorías marcadas, o todas excepto las marcadas. Puedes editarlo, desactivarlo/reactivarlo o eliminarlo. Los códigos no distinguen mayúsculas y minúsculas, y sólo se admite uno por pedido. El descuento se aplica al precio de los productos, no al envío. No hace falta configurar Stripe manualmente: el servidor verifica el código y calcula el importe definitivo antes de reservar stock. Si modificas/desactivas un código antes de que el cliente inicie el pago, el cliente tendrá que volver a aplicarlo. Un pedido ya creado conserva su importe y descuento; no se cambia a posteriori.

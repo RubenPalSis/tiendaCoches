@@ -195,3 +195,13 @@ details.more[open] summary { margin-bottom: 14px; }
 .chart-tip { position: absolute; top: 0; width: 140px; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--c-ink); color: #fff; font-size: .8rem; text-align: center; pointer-events: none; box-shadow: var(--shadow); }
 .bar-g { cursor: default; }
 @media (max-width: 959px) { body.admin .toasts { bottom: calc(76px + env(safe-area-inset-bottom)); } }
+
+/* Gestión de promociones */
+.promo-scope{border:0;padding:0;display:grid;gap:8px;margin:0}
+.promo-categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.promo-category{padding:10px;border:1px solid var(--c-border, #6664);border-radius:8px}
+.promo-admin-card{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--c-border, #6664);padding:14px;border-radius:10px}
+.promo-code-label{font-size:1.05rem;overflow-wrap:anywhere}
+.promo-badge{font-size:.78rem;border:1px solid var(--c-border,#6664);border-radius:20px;padding:3px 8px;white-space:nowrap}
+.promo-admin-actions{display:flex;gap:8px;flex-wrap:wrap}
+#promotion-error{color:var(--c-danger,#b91c1c)}

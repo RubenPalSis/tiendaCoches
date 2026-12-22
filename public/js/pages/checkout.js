@@ -98,6 +98,13 @@ function formMarkup(countries) {
     <section class="form-section">
       <h2 class="form-section__title"><span class="step-num">3</span> Envío y pago</h2>
       <div id="shipping-option"></div>
+      <div class="field" style="margin-top:16px">
+        <label class="field__label" for="promo-code">¿Tienes un código promocional?</label>
+        <div class="promo-entry"><input class="input" id="promo-code" placeholder="Ej. ALERONES15" maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="promo-status">
+          <button type="button" class="btn" id="promo-apply">Aplicar</button>
+          <button type="button" class="btn btn--ghost" id="promo-remove" hidden>Quitar</button></div>
+        <p id="promo-status" class="field__hint" role="status" aria-live="polite"></p>
+      </div>
       <div class="notice notice--info" style="margin-top:14px">${icon('lock')}
         <span>Al pulsar <strong>Pagar</strong> irás a la pasarela segura de <strong>Stripe</strong> para pagar con tarjeta, Apple Pay o Google Pay. Nunca vemos ni guardamos los datos de tu tarjeta.</span></div>
       <div class="field" data-field="acceptTerms" style="margin-top:16px">
@@ -112,11 +119,11 @@ function formMarkup(countries) {
   </form>`;
 }
 
-function summaryMarkup(state, shippingResult) {
+function summaryMarkup(state, shippingResult, promotion) {
   const shippingLabel = !shippingResult ? 'Introduce tu código postal'
     : !shippingResult.ok ? 'No disponible'
     : shippingResult.cost === 0 ? 'Gratis' : formatPrice(shippingResult.cost);
-  const total = state.subtotal + (shippingResult?.ok ? shippingResult.cost : 0);
+  const total = state.subtotal - (promotion?.discount ?? 0) + (shippingResult?.ok ? shippingResult.cost : 0);
   return html`<div class="summary">
     <h2 class="summary__title">Tu pedido</h2>
     <ul class="summary-items">${state.valid.map((l) => raw(html`<li class="summary-item">
@@ -125,10 +132,11 @@ function summaryMarkup(state, shippingResult) {
       <span class="summary-item__price">${formatPrice(l.total)}</span></li>`))}</ul>
     <dl class="summary__rows">
       <div><dt>Subtotal</dt><dd>${formatPrice(state.subtotal)}</dd></div>
+      ${promotion ? raw(html`<div class="promo-discount"><dt>Descuento ${promotion.code}</dt><dd>−${formatPrice(promotion.discount)}</dd></div>`) : ''}
       <div><dt>Envío ${catalog.shipping.carrier || 'GLS'}</dt><dd>${shippingLabel}</dd></div>
       <div class="summary__total"><dt>Total</dt><dd>${formatPrice(total)}</dd></div>
     </dl>
-    <p class="summary__note">IVA incluido</p>
+    <p class="summary__note">IVA incluido${shippingResult?.estimated ? ' · Envío calculado con el peso disponible (sin medidas completas)' : ''}</p>
     <a class="section__link" href="/carrito" style="justify-content:center">${icon('edit', 'icon icon--sm')} Modificar carrito</a>
   </div>`;
 }
@@ -193,18 +201,21 @@ function init() {
   }
 
   let shippingResult = null;
+  let promotion = null;
+  let promoRevision = 0;
+  let applyingPromo = false;
   function refresh() {
     const data = readForm(form);
     shippingResult = data.postalCode?.trim().length >= 4
       ? calculateShipping(catalog.shipping, {
         items: state.valid.map((l) => ({ weight: l.product.weight, ...dimsOf(l.product), quantity: l.qty })),
-        subtotal: state.subtotal,
+        subtotal: state.subtotal - (promotion?.discount ?? 0),
         country: data.country,
         postalCode: data.postalCode,
       })
       : null;
-    summaryCol.innerHTML = summaryMarkup(state, shippingResult);
-    const total = state.subtotal + (shippingResult?.ok ? shippingResult.cost : 0);
+    summaryCol.innerHTML = summaryMarkup(state, shippingResult, promotion);
+    const total = state.subtotal - (promotion?.discount ?? 0) + (shippingResult?.ok ? shippingResult.cost : 0);
     qs('#toggle-total').textContent = formatPrice(total);
     qs('#pay-label').textContent = `Pagar ${formatPrice(total)}`;
     const zone = shippingResult?.zone;
@@ -216,6 +227,53 @@ function init() {
             <span class="shipping-option__info"><strong>Envío a domicilio · ${zone.name}</strong>${zone.deliveryTime ? `Entrega habitual en ${zone.deliveryTime}` : ''}${shippingResult.surcharge ? ` · Incluye ${formatPrice(shippingResult.surcharge)} por ${shippingResult.bulky === 1 ? 'pieza voluminosa' : `${shippingResult.bulky} piezas voluminosas`}` : ''}</span>
             <span class="shipping-option__price">${shippingResult.cost === 0 ? 'Gratis' : formatPrice(shippingResult.cost)}</span></div>`;
   }
+
+  const promoInput = qs('#promo-code');
+  const promoApply = qs('#promo-apply');
+  const promoRemove = qs('#promo-remove');
+  const promoStatus = qs('#promo-status');
+  const promoMessage = (message, error = false) => {
+    promoStatus.textContent = message;
+    promoStatus.classList.toggle('promo-error', error);
+  };
+  function clearPromotion(message = '', error = false) {
+    promoRevision += 1;
+    promotion = null;
+    applyingPromo = false;
+    promoApply.disabled = false;
+    promoRemove.hidden = true;
+    promoMessage(message, error);
+    refresh();
+  }
+  async function applyPromotion() {
+    const code = promoInput.value.trim();
+    if (!code) return promoMessage('Introduce tu código.', true);
+    if (applyingPromo) return;
+    const revision = ++promoRevision;
+    applyingPromo = true;
+    promoApply.disabled = true;
+    promoMessage('Comprobando código…');
+    try {
+      const quote = await apiPost('/promotion/quote', { code, items: state.valid.map(l => ({ id: l.id, qty: l.qty })) });
+      if (revision !== promoRevision) return;
+      if (quote.subtotal !== state.subtotal || !Number.isInteger(quote.discount) || quote.discount <= 0 || quote.discount > state.subtotal) {
+        throw new Error('Los precios han cambiado. Recarga la página y vuelve a aplicar el código.');
+      }
+      promotion = quote;
+      promoInput.value = quote.code;
+      promoRemove.hidden = false;
+      promoMessage(`${quote.percent} % aplicado a los productos incluidos. Ahorras ${formatPrice(quote.discount)}.`);
+      refresh();
+    } catch (err) {
+      if (revision === promoRevision) clearPromotion(err.message, true);
+    } finally {
+      if (revision === promoRevision) { applyingPromo = false; promoApply.disabled = false; }
+    }
+  }
+  promoApply.addEventListener('click', applyPromotion);
+  promoRemove.addEventListener('click', () => { promoInput.value = ''; clearPromotion(); });
+  promoInput.addEventListener('input', () => { if (promotion || applyingPromo) clearPromotion(); else promoMessage(''); });
+  promoInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyPromotion(); } });
 
   const persist = debounce(() => {
     const { acceptTerms, ...data } = readForm(form);
@@ -256,6 +314,8 @@ function init() {
     e.preventDefault();
     const errorBox = qs('#form-error');
     errorBox.innerHTML = '';
+    if (applyingPromo) return promoMessage('Espera a que se compruebe el código.');
+    if (promoInput.value.trim() && !promotion) { promoMessage('Pulsa Aplicar o borra el código antes de pagar.', true); promoInput.focus(); return; }
     const data = readForm(form);
     const { ok, errors, value } = validateCheckoutForm(data, countries);
     if (!data.acceptTerms) errors.acceptTerms = 'Debes aceptar las condiciones para continuar.';
@@ -264,6 +324,7 @@ function init() {
 
     const button = qs('#pay-btn');
     setLoading(button, true);
+    promoInput.disabled = promoApply.disabled = promoRemove.disabled = true;
     try {
       track('checkout');
       const res = await apiPost('/checkout', {
@@ -271,11 +332,14 @@ function init() {
         customer: value,
         acceptTerms: true,
         previous: pending.load() ?? undefined,
+        ...(promotion ? { promoCode: promotion.code, expectedDiscount: promotion.discount, expectedSubtotal: promotion.subtotal } : {}),
       });
       pending.save({ n: res.orderId, t: res.token });
       location.href = res.url;
     } catch (err) {
       setLoading(button, false);
+      promoInput.disabled = promoApply.disabled = promoRemove.disabled = false;
+      if (['promotion_changed', 'invalid_promotion'].includes(err.code)) { clearPromotion(err.message, true); promoInput.focus(); return; }
       if (err.code === 'invalid_form' && err.details) return showErrors(err.details);
       if (err.code === 'cart_changed' && Array.isArray(err.details)) {
         for (const d of err.details) {
@@ -283,6 +347,7 @@ function init() {
           else cart.removeItem(d.id);
         }
         state = cart.resolve(catalog);
+        if (promotion) clearPromotion('El carrito ha cambiado. Aplica de nuevo el código.');
         errorBox.innerHTML = html`<div class="notice notice--error" style="margin-bottom:12px">${icon('alert')}<div>
           <strong>Hemos actualizado tu carrito:</strong><ul>${err.details.map((d) => raw(html`<li>${d.message}</li>`))}</ul>
           ${state.valid.length ? 'Revisa el resumen y vuelve a pulsar Pagar.' : raw('<a href="/catalogo">Volver al catálogo</a>')}</div></div>`;

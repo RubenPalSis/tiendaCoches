@@ -179,19 +179,19 @@ test('GLS 2026: kg adicional por encima del último tramo; sin tramos no hay env
   assert.equal(extra('ceuta'), 0);
   // Baleares solo tiene el tramo de 1 kg; por encima, kg adicional proporcional.
   assert.equal(gls('07001').cost, 1482);
-  assert.equal(gls('07001', [{ weight: 1500, quantity: 1 }]).cost, 1482 + 384);
-  assert.equal(gls('07800', [{ weight: 2000, quantity: 1 }]).cost, 1923 + 891);
+  assert.equal(gls('07001', [{ weight: 1500, quantity: 1 }]).cost, 1866);
+  assert.equal(gls('07800', [{ weight: 2000, quantity: 1 }]).cost, 2813);
   // Península y Portugal: tramos hasta 15 kg y kg adicional.
   assert.equal(gls('28013', [{ weight: 15000, quantity: 1 }]).cost, 1849);
-  assert.equal(gls('28013', [{ weight: 15100, quantity: 1 }]).cost, 1849 + 12);
-  assert.equal(gls('1000-001', [{ weight: 16000, quantity: 1 }], 'PT').cost, 1984 + 131);
+  assert.equal(gls('28013', [{ weight: 15100, quantity: 1 }]).cost, 1861);
+  assert.equal(gls('1000-001', [{ weight: 16000, quantity: 1 }], 'PT').cost, 2115);
   // Paragolpes con medidas «Grande» (120 × 50 × 30, 6 kg): 36 kg volumétricos → 21 kg adicionales.
-  assert.equal(gls('28013', [{ weight: 6000, length: 120, width: 50, height: 30, quantity: 1 }]).cost, 1849 + 21 * 122);
+  assert.equal(gls('28013', [{ weight: 6000, length: 120, width: 50, height: 30, quantity: 1 }]).cost, 4415);
   // Ejemplo de GLS: paragolpes 190 × 30 × 30 → 34,2 kg → 15,28 € + 19,2 × 1,01 € = 34,67 € + IVA (41,95 €).
-  // Aquí 18,49 € + 19,2 × 1,22 € = 41,91 € (el IVA va redondeado en cada precio guardado).
+  // Se aplica IVA al resultado neto, no se redondea el precio por kg antes de multiplicar.
   const bumper = gls('28013', [{ weight: 8000, length: 190, width: 30, height: 30, quantity: 1 }]);
   assert.equal(bumper.weight, 34200);
-  assert.equal(bumper.cost, 4191);
+  assert.equal(bumper.cost, 4195);
 });
 
 test('GLS 2026: peso facturable, divisores y límites por paquete', () => {
@@ -211,10 +211,10 @@ test('GLS 2026: peso facturable, divisores y límites por paquete', () => {
   assert.equal(gls('28013', [box]).weight, 3 * 2400);
   assert.equal(gls('28013', [box]).cost, 1437); // 7,2 kg → tramo de 10 kg
   // Sin límite de largo + perímetro: 190 × 60 × 50 (410 cm) se cobra por sus 114 kg volumétricos.
-  assert.equal(gls('28013', [{ weight: 5000, length: 190, width: 60, height: 50, quantity: 1 }]).cost, 1849 + 99 * 122);
+  assert.equal(gls('28013', [{ weight: 5000, length: 190, width: 60, height: 50, quantity: 1 }]).cost, 13948);
   // Límite por bulto: 40 kg reales.
   assert.equal(gls('28013', [{ weight: 41000, quantity: 1 }]).reason, 'too_big');
-  assert.equal(gls('28013', [{ weight: 40000, length: 100, width: 50, height: 50, quantity: 1 }]).cost, 1849 + 35 * 122, '40 kg justos: 50 kg vol.');
+  assert.equal(gls('28013', [{ weight: 40000, length: 100, width: 50, height: 50, quantity: 1 }]).cost, 6126, '40 kg justos: 50 kg vol.');
 });
 
 test('GLS 2026: transportista, seguimiento oficial y datos del vendedor que se conservan', () => {
@@ -230,4 +230,19 @@ test('GLS 2026: transportista, seguimiento oficial y datos del vendedor que se c
   assert.equal(custom.maxLength, 250);
   assert.deepEqual(custom.zones.map((z) => z.id), GLS_ZONES.map((z) => z.id), 'las zonas ajenas se quitan (no se solapan)');
   assert.equal(new Set(custom.zones.map((z) => z.id)).size, custom.zones.length, 'sin zonas duplicadas');
+});
+
+
+test('GLS: sin medidas permite pagar y marca el cálculo como estimado', () => {
+  const result = gls('50001', [{ weight: 5000, quantity: 1 }]);
+  assert.equal(result.ok, true);
+  assert.equal(result.cost, 1117);
+  assert.equal(result.estimated, true);
+  const complete = gls('50001', [{ weight: 3500, length: 60, width: 20, height: 20, quantity: 1 }]);
+  assert.equal(complete.estimated, false);
+});
+
+test('GLS: un precio adicional editado no se sustituye por la tarifa del PDF', () => {
+  const manual = { ...GLS, zones: GLS.zones.map(z => z.id === 'peninsula' ? { ...z, extraKgPrice: 200 } : z) };
+  assert.equal(gls('50001', [{ weight: 16000, quantity: 1 }], 'ES', manual).cost, 2049);
 });

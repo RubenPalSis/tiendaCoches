@@ -81,7 +81,7 @@ test('tienda con el límite de 300 cm de la tarifa: lo quita una vez; respeta ot
   assert.deepEqual(await applyGlsTariff(), { applied: true, fixes: [GLS_NO_GIRTH_MIGRATION] });
   assert.deepEqual(await shippingDoc(), before, 'solo cambia maxGirth');
   const at = (rules) => calculateShipping(rules, { items: [{ weight: 8000, length: 190, width: 30, height: 30, quantity: 1 }], subtotal: 1, country: 'ES', postalCode: '28013' });
-  assert.equal(at(await shippingDoc()).cost, 4191, 'el paragolpes de 190 × 30 × 30 ya se puede pagar');
+  assert.equal(at(await shippingDoc()).cost, 4195, 'el paragolpes de 190 × 30 × 30 ya se puede pagar');
 
   await db.doc('settings/shipping').set({ ...before, maxGirth: 250 });
   await db.doc('meta/migrations').update({ [GLS_NO_GIRTH_MIGRATION]: FieldValue.delete() });

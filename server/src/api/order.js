@@ -20,6 +20,7 @@ export function publicOrderView(id, o) {
       productId, name, slug, reference, unitPrice, quantity, image,
     })),
     subtotal: o.subtotal,
+    ...(o.promotion ? { promotion: { code: o.promotion.code, percent: o.promotion.percent, discount: o.promotion.discount } } : {}),
     shippingCost: o.shippingCost,
     total: o.total,
     shipping: {
