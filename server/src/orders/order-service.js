@@ -120,6 +120,7 @@ export async function createPendingOrder(input, shippingRules) {
         deliveryTime: shipping.zone.deliveryTime || '',
         weight: shipping.weight, // peso facturable (el mayor entre real y volumétrico)
         realWeight: shipping.realWeight,
+        estimated: shipping.estimated,
         bulky: shipping.bulky,
         bulkySurcharge: shipping.surcharge,
         trackingNumber: '',

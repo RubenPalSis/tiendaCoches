@@ -18,7 +18,7 @@ const kg = (g) => `${(g / 1000).toLocaleString('es-ES', { maximumFractionDigits:
 
 /** Aviso bajo las medidas: peso que cobrará la agencia y si el bulto es voluminoso. */
 function packageHint(item, rules) {
-  if (!item.length || !item.width || !item.height) return 'Sin medidas el envío se cobra solo por peso. En piezas grandes y ligeras (paragolpes, taloneras, alerones) elige un tamaño: la agencia cobra por volumen.';
+  if (!item.length || !item.width || !item.height) return 'Envío estimado: sin medidas se cobra solo por peso. Para igualar el coste de GLS, introduce el peso y las medidas reales del paquete ya embalado. La pieza seguirá disponible para comprar.';
   const billable = billableWeight(rules, item);
   const parts = [`Se cobrará el envío como ${kg(billable)}${billable > (item.weight || 0) ? ' (por volumen)' : ''}.`];
   const problem = packageProblem(rules, item);

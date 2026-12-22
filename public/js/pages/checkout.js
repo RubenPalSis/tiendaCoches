@@ -128,7 +128,7 @@ function summaryMarkup(state, shippingResult) {
       <div><dt>Envío ${catalog.shipping.carrier || 'GLS'}</dt><dd>${shippingLabel}</dd></div>
       <div class="summary__total"><dt>Total</dt><dd>${formatPrice(total)}</dd></div>
     </dl>
-    <p class="summary__note">IVA incluido</p>
+    <p class="summary__note">IVA incluido${shippingResult?.estimated ? ' · Envío calculado con el peso disponible (sin medidas completas)' : ''}</p>
     <a class="section__link" href="/carrito" style="justify-content:center">${icon('edit', 'icon icon--sm')} Modificar carrito</a>
   </div>`;
 }

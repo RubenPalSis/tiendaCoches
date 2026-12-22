@@ -66,8 +66,9 @@ function markup(o) {
         <div class="address-block">${addressText(o)}</div>
         ${o.shippingAddress.notes ? raw(html`<p style="margin:10px 0 0"><strong>Notas del cliente:</strong> ${o.shippingAddress.notes}</p>`) : ''}
         <dl class="kv" style="margin-top:12px">
-          <div><dt>${o.shipping.realWeight != null ? 'Peso facturable' : 'Peso estimado'}</dt><dd>${(o.shipping.weight / 1000).toLocaleString('es-ES')} kg${o.shipping.realWeight != null && o.shipping.realWeight !== o.shipping.weight ? ` (real ${(o.shipping.realWeight / 1000).toLocaleString('es-ES')} kg, cobra por volumen)` : ''}</dd></div>
+          <div><dt>${o.shipping.estimated || o.shipping.realWeight == null ? 'Peso estimado' : 'Peso facturable'}</dt><dd>${(o.shipping.weight / 1000).toLocaleString('es-ES')} kg${o.shipping.realWeight != null && o.shipping.realWeight !== o.shipping.weight ? ` (real ${(o.shipping.realWeight / 1000).toLocaleString('es-ES')} kg, cobra por volumen)` : ''}</dd></div>
           <div><dt>Bultos</dt><dd>${raw(packagesText(o))}</dd></div>
+          ${o.shipping.estimated ? raw(html`<div><dt>Aviso</dt><dd>Envío calculado sin peso o medidas completas. Comprueba el paquete con GLS antes de enviarlo.</dd></div>`) : ''}
           ${o.shipping.trackingNumber ? raw(html`<div><dt>Seguimiento</dt><dd><span class="mono">${o.shipping.trackingNumber}</span>
             ${o.shipping.trackingUrl ? raw(html` · <a href="${o.shipping.trackingUrl}" target="_blank" rel="noopener">Ver en ${o.shipping.carrier}</a>`) : ''}</dd></div>`) : ''}
           ${o.shipping.shippedAt ? raw(html`<div><dt>Enviado</dt><dd>${fmtDateTime(o.shipping.shippedAt)}</dd></div>`) : ''}

@@ -96,3 +96,11 @@ Hoy solo existe `manual.js`. Para automatizar:
    ¿Qué requisitos tiene y qué documentación técnica dais?». Solo necesitamos el nombre del servicio
    y la documentación; las credenciales se configurarían directamente como secretos.
 5. Un ejemplo de enlace de seguimiento de GLS de un envío suyo, para configurar `trackingUrlTemplate`.
+
+## Cálculo de envío con la tarifa GLS 2026
+
+La tarifa contratada se publica sin IVA. Cuando los precios de una zona coinciden con la tarifa incluida en el proyecto, se calcula el tramo y los kilos adicionales en neto y se redondea una única vez al aplicar el IVA. Por ejemplo, 34,2 kg en Península: (15,28 + 19,2 × 1,01) × 1,21 = 41,95 €. Si el vendedor personaliza la tarifa, se respeta el precio configurado.
+
+Si no se han guardado todas las medidas del paquete o el peso, la compra se mantiene y se indica que el envío se calcula con datos incompletos. El vendedor debe pesar y medir la pieza embalada para que el coste coincida lo máximo posible. El importe pagado se guarda en el pedido; no se carga un extra al cliente de forma automática.
+
+El cálculo continúa suponiendo una expedición por pedido, con peso facturable sumado por bulto, y kg adicional proporcional. El PDF no aclara el redondeo de kg ni el tratamiento de expediciones con varios bultos. Confirmar con GLS mediante una factura real antes de cambiar esos criterios, los suplementos opcionales o las excepciones de tamaño.
