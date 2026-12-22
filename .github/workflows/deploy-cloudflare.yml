@@ -1,0 +1,48 @@
+name: Publicar MiVoTunning en Cloudflare
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mivotunning-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Comprobar código y descuentos
+        run: |
+          npm run shared
+          node --test tests/server/promotions.test.js tests/server/shipping.test.js tests/server/emails.test.js
+          npx playwright install --with-deps chromium
+          node tests/e2e/promotions-flow.js
+          npx wrangler deploy --env="" --dry-run --outdir /tmp/mivo-build
+      - name: Identificar el Worker de producción y publicar
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          # El token queda en el entorno de este paso y sólo se envía a Cloudflare.
+          # No se crea un Worker nuevo por error: debe existir tienda.mivotunning.workers.dev.
+          account=$(node scripts/cloudflare-account.js)
+          test -n "$account"
+          CLOUDFLARE_ACCOUNT_ID="$account" npx wrangler deploy --env="" --keep-vars
+      - name: Verificar web y API reales, sin pagos
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS --max-time 10 "https://mivotunning.com/js/shared/promotions.js?v=${GITHUB_SHA}" | grep -q 'calculatePromotion'; then
+              status=$(curl -sS --max-time 10 -o /tmp/promo-response.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{}' 'https://mivotunning.com/api/promotion/quote')
+              if [ "$status" = 422 ] && node -e "if(require('/tmp/promo-response.json').error?.code!=='invalid_promotion')process.exit(1)"; then exit 0; fi
+            fi
+            sleep 10
+          done
+          echo 'No se ha podido confirmar la versión publicada en mivotunning.com.' >&2
+          exit 1
