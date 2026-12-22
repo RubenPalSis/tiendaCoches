@@ -457,3 +457,28 @@ test('pedido pagado: email solo al comprador y a ORDER_ALERT_EMAILS (ignora el e
     delete process.env.ORDER_ALERT_EMAILS;
   }
 });
+
+test('checkout: promoción por categoría validada con productos reales y cobro Stripe correcto', async () => {
+  const a = 'PROMO000000000000001', b='PROMO000000000000002';
+  await addProduct(a, {price:1999,stock:2,categoryId:'alerones'});
+  await addProduct(b, {price:4000,stock:1,categoryId:'lip'});
+  await db.doc('settings/checkout').update({promotions:[{code:'ALERONES15',percent:15,mode:'include',categories:['alerones'],active:true}]});
+  const items = [{id:a,qty:2},{id:b,qty:1}];
+  const { quotePromotion } = await import('../../server/src/api/promotion.js');
+  const quote = await quotePromotion(req({code:'alerones15',items}));
+  assert.equal(quote.discount,600); assert.equal((await product(a)).stock,2,'la consulta no reserva');
+  const body={items,customer:CUSTOMER,acceptTerms:true,promoCode:'alerones15',expectedDiscount:600,expectedSubtotal:7998};
+  await assert.rejects(createCheckout(req({...body,expectedDiscount:999999})),e=>e.code==='promotion_changed');
+  assert.equal((await product(a)).stock,2); assert.equal(stripeCalls.length,0);
+  const r=await createCheckout(req(body)); const o=await order(r.orderId);
+  assert.equal(o.subtotal,7998);assert.equal(o.promotion.discount,600);assert.equal(o.total,7998-600+900);
+  const stripe=stripeCalls.find(x=>x.type==='create').params;
+  assert.equal(stripe.line_items[0].price_data.unit_amount,1699);assert.equal(stripe.line_items[1].price_data.unit_amount,4000);
+});
+
+test('checkout: desactivar después de aplicar código no permite reservar ni cobrar', async () => {
+  const a='PROMO000000000000003';await addProduct(a,{price:2000,stock:1,categoryId:'lip'});
+  await db.doc('settings/checkout').update({promotions:[{code:'TODO10',percent:10,mode:'all',categories:[],active:false}]});
+  await assert.rejects(createCheckout(req({items:[{id:a,qty:1}],customer:CUSTOMER,acceptTerms:true,promoCode:'TODO10',expectedDiscount:200,expectedSubtotal:2000})),e=>e.code==='promotion_changed');
+  assert.equal((await product(a)).stock,1);assert.equal(stripeCalls.length,0);
+});

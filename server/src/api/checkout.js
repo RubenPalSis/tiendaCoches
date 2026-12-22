@@ -7,6 +7,7 @@ import { createPendingOrder, releaseReservation, expireAndRelease, tokenMatches,
 import { validateCartItems, validateCheckoutForm } from '../shared/validation.js';
 import { shippableCountries } from '../shared/shipping.js';
 import { LIMITS } from '../shared/constants.js';
+import { normalizePromoCode, validPromoCode } from '../shared/promotions.js';
 
 const httpsImage = (url) => (url && url.startsWith('https://') ? [url] : undefined);
 
@@ -21,6 +22,10 @@ export async function createCheckout(req) {
   }
 
   const body = req.body ?? {};
+  const promoCode = normalizePromoCode(body.promoCode);
+  if (body.promoCode != null && (!validPromoCode(promoCode) || !Number.isInteger(body.expectedDiscount) || body.expectedDiscount <= 0 || !Number.isInteger(body.expectedSubtotal) || body.expectedSubtotal < body.expectedDiscount)) {
+    throw new PublicError(422, 'invalid_promotion', 'Aplica el código promocional antes de pagar.');
+  }
   if (body.acceptTerms !== true) {
     throw new PublicError(422, 'terms_required', 'Debes aceptar las condiciones de compra para continuar.');
   }
@@ -54,6 +59,7 @@ export async function createCheckout(req) {
         province: v.province, country: v.country, notes: v.notes,
       },
       termsVersion: checkoutSettings.termsVersion,
+      ...(promoCode ? { promotion: { code: promoCode, expectedDiscount: body.expectedDiscount, expectedSubtotal: body.expectedSubtotal } } : {}),
     },
     shippingRules,
   );
@@ -80,7 +86,7 @@ export async function createCheckout(req) {
           quantity: it.quantity,
           price_data: {
             currency: 'eur',
-            unit_amount: it.unitPrice,
+            unit_amount: it.unitPrice - (it.discountPerUnit || 0),
             product_data: { name: it.name.slice(0, 250), images: httpsImage(it.image), metadata: { productId: it.productId } },
           },
         })),

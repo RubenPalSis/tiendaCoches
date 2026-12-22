@@ -46,7 +46,9 @@ export async function getSettingsDoc(name) {
   return snap.exists() ? snap.data() : null;
 }
 
-export const saveSettingsDoc = (name, data) => fs.setDoc(fs.doc(db, 'settings', name), data);
+export const saveSettingsDoc = (name, data) => name === 'checkout'
+  ? fs.setDoc(fs.doc(db, 'settings', name), data, { merge: true })
+  : fs.setDoc(fs.doc(db, 'settings', name), data);
 
 // El índice público del catálogo lo actualiza el servidor (en el plan gratuito de Firebase no hay
 // disparadores). Si falla, lo guardado no se pierde: la tarea horaria reconstruye el índice.

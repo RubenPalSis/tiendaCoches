@@ -3,12 +3,14 @@ import { getCatalog } from '../catalog/catalog-index.js';
 import { createCheckout, cancelPendingCheckout } from './checkout.js';
 import { getPublicOrder, lookupOrder, requestWithdrawal } from './order.js';
 import { track } from '../stats/track.js';
+import { quotePromotion } from './promotion.js';
 
 // Catálogo cacheado por Cloudflare (worker.js) y por el navegador: la mayoría de visitas no leen Firestore.
 const CATALOG_CACHE = 'public, max-age=60, s-maxage=60';
 
 const routes = {
   'GET /catalog': async (req, res) => sendJson(res, 200, await getCatalog(), CATALOG_CACHE),
+  'POST /promotion/quote': async (req, res) => sendJson(res, 200, await quotePromotion(req)),
   'POST /checkout': async (req, res) => sendJson(res, 200, await createCheckout(req)),
   'POST /order/cancel': async (req, res) => sendJson(res, 200, await cancelPendingCheckout(req)),
   'GET /order': async (req, res) => sendJson(res, 200, await getPublicOrder(req)),

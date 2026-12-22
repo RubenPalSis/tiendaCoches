@@ -638,3 +638,11 @@ body:is([data-page='home'], [data-page='catalog'])::before { content: ''; positi
 :is([data-page='home'], [data-page='catalog']) main :is(.section:not(.info-band) .section__title, .page-head__title, .breadcrumbs [aria-current], .toolbar__count strong, .empty-state :is(h1, h2)) { color: #fff; }
 :is([data-page='home'], [data-page='catalog']) main :is(.breadcrumbs ol, .breadcrumbs a, .page-head__lead, .toolbar__count, .load-more__info, .empty) { color: var(--c-on-dark-muted); }
 :is([data-page='home'], [data-page='catalog']) main :is(.section:not(.info-band) .section__link, .breadcrumbs a:hover) { color: var(--c-accent-bright); }
+
+/* Código promocional del checkout */
+.promo-entry{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.promo-entry .input{flex:1;min-width:120px}
+.promo-entry .btn{flex-shrink:0}
+.promo-discount,.promo-discount dd{color:var(--c-accent, #12783d)}
+.promo-error{color:var(--c-danger, #b91c1c)}
+#promo-status:empty{display:none}

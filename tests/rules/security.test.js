@@ -93,3 +93,12 @@ test('admin: no puede borrar un producto con unidades reservadas en un pago', as
   await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'products', PRODUCT_ID), { reserved: 1 }));
   await assertFails(deleteDoc(doc(admin(), 'products', PRODUCT_ID)));
 });
+
+test('los códigos de promoción son privados y sólo un administrador puede gestionarlos', async () => {
+  const promotions = [{ code: 'ALERONES15', percent: 15, mode: 'include', categories: ['alerones'], active: true }];
+  await assertSucceeds(setDoc(doc(admin(), 'settings/checkout'), { promotions }, { merge: true }));
+  await assertSucceeds(getDoc(doc(admin(), 'settings/checkout')));
+  await assertFails(getDoc(doc(anon(), 'settings/checkout')));
+  await assertFails(getDoc(doc(user(), 'settings/checkout')));
+  await assertFails(setDoc(doc(user(), 'settings/checkout'), { promotions: [] }, { merge: true }));
+});

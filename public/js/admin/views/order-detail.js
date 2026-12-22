@@ -56,6 +56,7 @@ function markup(o) {
           <span class="summary-item__price">${formatPrice(it.unitPrice * it.quantity)}</span></li>`))}</ul>
         <dl class="summary__rows" style="margin-top:14px">
           <div><dt>Subtotal</dt><dd>${formatPrice(o.subtotal)}</dd></div>
+          ${o.promotion ? raw(html`<div><dt>Descuento (${o.promotion.code})</dt><dd>−${formatPrice(o.promotion.discount)}</dd></div>`) : ''}
           <div><dt>Envío ${o.shipping.carrier} · ${o.shipping.zoneName} (${(o.shipping.weight / 1000).toLocaleString('es-ES')} kg)</dt><dd>${o.shippingCost ? formatPrice(o.shippingCost) : 'Gratis'}</dd></div>
           <div class="summary__total"><dt>Total cobrado</dt><dd>${formatPrice(o.total)}</dd></div>
         </dl>

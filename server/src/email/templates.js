@@ -33,6 +33,7 @@ function itemsTable(order) {
 <tr><th align="left" style="font-size:12px;color:${C.muted};padding-bottom:6px">Producto</th><th style="font-size:12px;color:${C.muted}">Uds.</th><th align="right" style="font-size:12px;color:${C.muted}">Importe</th></tr>
 ${rows}
 ${line('Subtotal', formatPrice(order.subtotal))}
+${order.promotion ? line(`Descuento (${esc(order.promotion.code)})`, `−${formatPrice(order.promotion.discount)}`) : ''}
 ${line(`Envío ${esc(order.shipping.carrier)}`, order.shippingCost ? formatPrice(order.shippingCost) : 'Gratis')}
 ${line('Total (IVA incluido)', formatPrice(order.total), true)}
 </table>`;
